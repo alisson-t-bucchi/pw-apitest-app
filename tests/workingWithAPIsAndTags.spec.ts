@@ -73,5 +73,62 @@ test('delete article', async ({ page, request }) => {
   await page.getByText('Global Feed').click()
   await page.getByText('new title').click()
   await page.getByRole('button', {name: "Delete article"}).first().click()
+  
+  await expect(page.locator('app-article-list h1').first()).not.toContainText('new title')
+
+})
+
+test('create and delete article', async ({ page, request }) => {
+
+  await page.getByText('New Article').click()
+  await page.getByRole('textbox', { name: "Article Title" }).fill('Talking about Playwright')
+  await page.getByRole('textbox', { name: "What's this article about?" }).fill('About the wedding of Playwright and API testing')
+  await page.getByRole('textbox', { name: "Write your article (in markdown)" }).fill('Playwright is powerful for E2E and API testing.')
+  await page.getByRole('button', { name: "Publish Article" }).click()
+  
+  await expect(page.locator('.article-page h1')).toContainText('Talking about Playwright');
+  
+  await page.getByText('Home').click();
+  await page.getByText('Global Feed').click();
+  
+  await expect(page.locator('app-article-list h1').first()).toContainText('Talking about Playwright');
+  
+  const loginResponse = await request.post('https://conduit-api.bondaracademy.com/api/users/login',
+  {
+    data: {
+      user: {
+        email: 'atbuchi@gmail.com',
+        password: 'admin123'
+      }
+    }
+  }
+);
+
+expect(loginResponse.status()).toBe(200)
+
+const loginBody = await loginResponse.json();
+const accessToken = loginBody.user.token;
+const username = loginBody.user.username;
+
+const articleResponse = await request.get(`https://conduit-api.bondaracademy.com/api/articles?author=${username}&limit=1&offset=0`);
+
+expect(articleResponse.status()).toBe(200);
+
+const articleResponseBody = await articleResponse.json();
+expect(Array.isArray(articleResponseBody.articles)).toBeTruthy();
+
+const slugId = articleResponseBody.articles[0].slug;
+
+
+const deleteResponse = await request.delete(
+  `https://conduit-api.bondaracademy.com/api/articles/${slugId}`,
+  {
+    headers: {
+      Authorization: `Token ${accessToken}`,
+    },
+  }
+);
+
+expect(deleteResponse.status()).toEqual(204);
 
 })
